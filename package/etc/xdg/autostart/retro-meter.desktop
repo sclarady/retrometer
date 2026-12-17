@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Retro Meter
+Comment=Desktop clock and hardware monitor
+Icon=retro-meter
+Exec=retro-meter
+Terminal=false
+X-GNOME-Autostart-enabled=true
