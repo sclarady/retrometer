@@ -10,8 +10,10 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+VERSION = "1.4.0"
 SYS = Path("/sys")
 GEAR = (164, 31)
+BUBBLE = (25, 49, 490, 103)
 SIZE = (540, 338)
 COLORS = ("#45f5ce", "#ff69ad", "#ffd265")
 CONFIG_DEFAULTS = """# Restart Retro Meter after editing this file.
@@ -326,6 +328,7 @@ def install():
     installed.parent.mkdir(parents=True, exist_ok=True)
     if installed.resolve() != Path(__file__).resolve():
         shutil.copyfile(__file__, installed)
+        shutil.copyfile(Path(__file__).with_name("updates.py"), installed.with_name("updates.py"))
     icon = data / "icons/hicolor/scalable/apps/retro-meter.svg"
     icon.parent.mkdir(parents=True, exist_ok=True)
     icon.write_text(ICON_SVG)
@@ -349,6 +352,9 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
         QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
         QFormLayout, QGroupBox, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton, QVBoxLayout, QWidget,
     )
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from updates import PAGE as DOWNLOAD_PAGE, Updates
 
     settings_dir = config_directory() / "retro-meter"
     config_path = settings_dir / "settings.ini"
@@ -417,6 +423,9 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
             self.gear_hover = False
             self.dialog = None
             self.tip = False
+            self.updates = Updates(VERSION, settings_dir / "updates.json", self)
+            self.updates.checked.connect(self.show_update)
+            self.update_tip = ""
             self.setMouseTracking(True)
             self.timer = QTimer(self, timeout=self.refresh)
             if not preview:
@@ -463,7 +472,29 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
                 placement.sync()
                 self.update()
 
+        def show_update(self, version, asked, worked):
+            """Answers to "Check now" show in the settings window, not here."""
+            if not asked and version:
+                self.update_tip = version
+                self.update()
+
+        def dismiss_update(self):
+            """The bubble shows once for each version. The right-click menu still offers it."""
+            self.updates.skip(self.update_tip)
+            self.update_tip = ""
+            self.update()
+
+        def on_update(self, pos):
+            x, y = pos.x() * SIZE[0] / self.width(), pos.y() * SIZE[1] / self.height()
+            return bool(self.update_tip) and not self.tip and QRectF(*BUBBLE).contains(x, y)
+
         def mousePressEvent(self, event):
+            if self.update_tip and not self.tip and event.button() == Qt.LeftButton:
+                wanted = self.on_update(event.pos())
+                self.dismiss_update()
+                if wanted:
+                    self.download()
+                    return
             if self.tip and event.button() in (Qt.LeftButton, Qt.RightButton):
                 self.dismiss_tip()
             if event.button() == Qt.LeftButton:
@@ -495,6 +526,9 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
                         placement.setValue("monitor", screen.name())
                         placement.setValue("offset", point - screen.availableGeometry().topLeft())
                         placement.sync()
+
+        def download(self):
+            QDesktopServices.openUrl(QUrl(DOWNLOAD_PAGE))
 
         def restored_position(self):
             monitor = placement.value("monitor", "")
@@ -552,6 +586,10 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
 
         def contextMenuEvent(self, event):
             menu = QMenu(self)
+            newer = self.updates.known()
+            if newer:
+                menu.addAction(f"Download Retro Meter {newer}…", self.download)
+                menu.addSeparator()
             menu.addAction("Settings…", self.open_settings)
             menu.addAction("Edit Settings File", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(config_path))))
             menu.addSeparator()
@@ -634,6 +672,8 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
                 label((x - 72, 286, 144, 25), temperature_text(temp), 10, color)
             if self.tip:
                 self.welcome(p, label)
+            elif self.update_tip:
+                self.update_bubble(p, label)
             p.end()
 
         def welcome(self, p, label):
@@ -641,7 +681,7 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
             p.setPen(QPen(accent, 1.5))
             p.setBrush(QColor(24, 22, 32, 245))
             bubble = QPainterPath()
-            bubble.addRoundedRect(QRectF(25, 49, 490, 103), 8, 8)
+            bubble.addRoundedRect(QRectF(*BUBBLE), 8, 8)
             arrow = QPainterPath()
             arrow.addPolygon(QPolygonF([QPointF(GEAR[0] - 9, 50), QPointF(GEAR[0], 41), QPointF(GEAR[0] + 9, 50)]))
             p.drawPath(bubble.united(arrow))
@@ -649,6 +689,14 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
             label((25, 84, 490, 18), "Drag the meter to move it anywhere on your desktop.", 9, "#f5edf7")
             label((25, 103, 490, 18), "Click the gear above for colors, styles and size.", 9, "#f5edf7")
             label((25, 124, 490, 18), "Right-click to close  ·  Click anywhere to hide this tip", 8, "#9a95a6")
+
+        def update_bubble(self, p, label):
+            p.setPen(QPen(QColor(opt["clock"]), 1.5))
+            p.setBrush(QColor(24, 22, 32, 245))
+            p.drawRoundedRect(QRectF(*BUBBLE), 8, 8)
+            label((25, 62, 490, 22), f"RETRO METER {self.update_tip} IS AVAILABLE", 11, opt["clock"], QFont.Bold, 2)
+            label((25, 90, 490, 18), "Click here to open the download page.", 9, "#f5edf7")
+            label((25, 118, 490, 18), f"You have {VERSION}  ·  Click outside this box to hide it", 8, "#9a95a6")
 
         def gear(self, p):
             cx, cy = GEAR
@@ -807,6 +855,26 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
             box.addWidget(self.login)
             layout.addWidget(general)
 
+            versions = QGroupBox("New versions")
+            box = QVBoxLayout(versions)
+            self.tell = QCheckBox("Tell me about new versions")
+            box.addWidget(self.tell)
+            self.version_note = QLabel()
+            self.version_note.setWordWrap(True)
+            box.addWidget(self.version_note)
+            row = QHBoxLayout()
+            self.look = QPushButton("Check now")
+            self.look.clicked.connect(self.look_now)
+            self.get = QPushButton("Download")
+            self.get.clicked.connect(lambda: meter.download())
+            for button in (self.look, self.get):
+                button.setAutoDefault(False)
+                row.addWidget(button)
+            row.addStretch()
+            box.addLayout(row)
+            layout.addWidget(versions)
+            meter.updates.checked.connect(self.checked)
+
             clock = QGroupBox("Clock")
             form = QFormLayout(clock)
             self.hour24 = QComboBox()
@@ -857,6 +925,24 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
             self.unit.currentIndexChanged.connect(self.changed)
             self.scale.valueChanged.connect(self.changed)
 
+        def look_now(self):
+            self.look.setEnabled(False)
+            self.version_note.setText("Checking…")
+            self.meter.updates.look(True)
+
+        def checked(self, version, asked, worked):
+            self.look.setEnabled(True)
+            self.show_version()
+            if not worked:
+                self.version_note.setText("Could not check. Try again when you are online.")
+            elif not self.meter.updates.known():
+                self.version_note.setText(f"You have the newest version, {VERSION}.")
+
+        def show_version(self):
+            newer = self.meter.updates.known()
+            self.get.setVisible(bool(newer))
+            self.version_note.setText(f"Version {newer} is available. You have {VERSION}." if newer else f"You have version {VERSION}.")
+
         def show_values(self, values):
             self.loading = True
             self.hour24.setCurrentIndex(0 if values["hour24"] else 1)
@@ -873,6 +959,8 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
             self.show_values(opt)
             self.login_was = autostart_enabled()
             self.login.setChecked(self.login_was)
+            self.tell.setChecked(self.meter.updates.on)
+            self.show_version()
 
         def changed(self, *_):
             if self.loading:
@@ -901,6 +989,8 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
                 QMessageBox.warning(self, "Retro Meter",
                                     f"Your settings could not be saved.\n\nFile: {config_path}\nProblem: {error.strerror or error}")
                 return
+            if self.tell.isChecked() != self.meter.updates.on:
+                self.meter.updates.set_on(self.tell.isChecked())
             if self.login.isChecked() != self.login_was:
                 try:
                     set_autostart(self.login.isChecked())
@@ -944,6 +1034,7 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
             return 0 if dialog.grab().save(dialog_preview) else 1
         meter.gear_hover = gear_hover
         meter.tip = os.environ.get("RETRO_METER_PREVIEW_TIP") == "1"
+        meter.update_tip = os.environ.get("RETRO_METER_PREVIEW_UPDATE", "")
         return 0 if meter.grab().save(preview) else 1
     position = meter.restored_position()
     if position is not None:
@@ -954,6 +1045,7 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
         QTimer.singleShot(600, meter.show_tip)
     for message in LOAD_ERRORS:
         QTimer.singleShot(800, lambda message=message: QMessageBox.warning(None, "Retro Meter", message))
+    meter.updates.start()
     result = app.exec_()
     meter.pool.shutdown(wait=True)
     return result

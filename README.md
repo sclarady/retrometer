@@ -6,11 +6,11 @@ A retro desktop clock and hardware monitor for Linux. It shows the time on a sev
 
 ## Install
 
-1. Download [retro-meter_1.3.0_all.deb](docs/downloads/retro-meter_1.3.0_all.deb).
+1. Download [retro-meter_1.4.0_all.deb](docs/downloads/retro-meter_1.4.0_all.deb).
 2. Double-click it and choose Install, or run this in the folder that holds it:
 
    ```sh
-   sudo apt install ./retro-meter_1.3.0_all.deb
+   sudo apt install ./retro-meter_1.4.0_all.deb
    ```
 
 3. Open **Retro Meter** from the application menu. It also starts when you log in; you can turn that off in its settings.
@@ -24,6 +24,10 @@ It is made for Debian-based systems such as Linux Mint, Ubuntu and Kubuntu, and 
 - **Close it:** right-click it.
 
 Settings are saved in `~/.config/retro-meter/settings.ini`.
+
+## New versions
+
+Retro Meter asks GitHub at most once a day if there is a newer version and shows a small message on the meter if there is. Click it to open the download page. Nothing is installed by itself, and nothing about you or your computer is sent. To check right away, or to turn this off, click the gear.
 
 ## Readings
 
