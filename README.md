@@ -43,6 +43,10 @@ The program is `package/usr/lib/retro-meter/Retro-Meter.py`. Run `./build.sh` to
 sudo apt remove retro-meter
 ```
 
+## Support
+
+If this app helped you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/sclarady).
+
 ## License
 
 Copyright (C) 2026 Shawn M. Clarady. GPL-3.0; see [LICENSE](LICENSE). No warranty.
