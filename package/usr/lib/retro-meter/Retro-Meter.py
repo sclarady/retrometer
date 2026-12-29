@@ -10,7 +10,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 SYS = Path("/sys")
 GEAR = (164, 31)
 BUBBLE = (25, 49, 490, 103)
@@ -328,7 +328,8 @@ def install():
     installed.parent.mkdir(parents=True, exist_ok=True)
     if installed.resolve() != Path(__file__).resolve():
         shutil.copyfile(__file__, installed)
-        shutil.copyfile(Path(__file__).with_name("updates.py"), installed.with_name("updates.py"))
+        for name in ("updates.py", "update_now.py"):
+            shutil.copyfile(Path(__file__).with_name(name), installed.with_name(name))
     icon = data / "icons/hicolor/scalable/apps/retro-meter.svg"
     icon.parent.mkdir(parents=True, exist_ok=True)
     icon.write_text(ICON_SVG)
@@ -354,7 +355,8 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
     )
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from updates import PAGE as DOWNLOAD_PAGE, Updates
+    import update_now
+    from updates import Updates
 
     settings_dir = config_directory() / "retro-meter"
     config_path = settings_dir / "settings.ini"
@@ -528,7 +530,7 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
                         placement.sync()
 
         def download(self):
-            QDesktopServices.openUrl(QUrl(DOWNLOAD_PAGE))
+            QTimer.singleShot(0, lambda: update_now.run(None, VERSION, self.close))
 
         def restored_position(self):
             monitor = placement.value("monitor", "")
@@ -588,7 +590,7 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
             menu = QMenu(self)
             newer = self.updates.known()
             if newer:
-                menu.addAction(f"Download Retro Meter {newer}…", self.download)
+                menu.addAction(f"Update to Retro Meter {newer}…" if update_now.can_install() else f"Download Retro Meter {newer}…", self.download)
                 menu.addSeparator()
             menu.addAction("Settings…", self.open_settings)
             menu.addAction("Edit Settings File", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(config_path))))
@@ -695,7 +697,7 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
             p.setBrush(QColor(24, 22, 32, 245))
             p.drawRoundedRect(QRectF(*BUBBLE), 8, 8)
             label((25, 62, 490, 22), f"RETRO METER {self.update_tip} IS AVAILABLE", 11, opt["clock"], QFont.Bold, 2)
-            label((25, 90, 490, 18), "Click here to open the download page.", 9, "#f5edf7")
+            label((25, 90, 490, 18), "Click here to update now." if update_now.can_install() else "Click here to open the download page.", 9, "#f5edf7")
             label((25, 118, 490, 18), f"You have {VERSION}  ·  Click outside this box to hide it", 8, "#9a95a6")
 
         def gear(self, p):
@@ -865,7 +867,7 @@ def run(preview, style_override=None, dialog_preview=None, gear_hover=False):
             row = QHBoxLayout()
             self.look = QPushButton("Check now")
             self.look.clicked.connect(self.look_now)
-            self.get = QPushButton("Download")
+            self.get = QPushButton(update_now.label())
             self.get.clicked.connect(lambda: meter.download())
             for button in (self.look, self.get):
                 button.setAutoDefault(False)

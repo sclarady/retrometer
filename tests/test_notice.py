@@ -10,7 +10,6 @@ os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 APP = Path(__file__).resolve().parent.parent / "package/usr/lib/retro-meter"
 sys.path.insert(0, str(APP))
 from PyQt5.QtCore import QPoint, Qt
-from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication
 
@@ -29,7 +28,8 @@ def fetch():
 
 
 updates.fetch_latest = fetch
-QDesktopServices.openUrl = lambda url: opened.append(url.toString())
+import update_now
+update_now.open_page = lambda: opened.append(update_now.PAGE)      # run from here, not from the .deb
 
 
 def clicks(app):
@@ -48,6 +48,7 @@ def clicks(app):
     meter.updates.look()
     QTest.qWait(200)
     QTest.mouseClick(meter, Qt.LeftButton, pos=inside)
+    QTest.qWait(50)
     assert opened == [updates.PAGE] and not meter.update_tip
     meter.open_settings()
     d = meter.dialog

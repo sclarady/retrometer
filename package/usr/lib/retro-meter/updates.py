@@ -1,6 +1,6 @@
 """Looks for a newer version on GitHub, at most once a day, without holding anything up.
 
-It reads the newest release number and sends nothing about the user. It never downloads or installs anything.
+It reads the newest release number and sends nothing about the user. It installs nothing: see update_now.py for that.
 """
 import json
 import os
